@@ -1,0 +1,9 @@
+{
+  "name": "Huawei Share",
+  "description": "Huawei Share quick settings and desktop integration for huawei-share-linux",
+  "uuid": "huawei-share@octopustank.github.io",
+  "settings-schema": "org.gnome.shell.extensions.huawei-share",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "version": 1,
+  "url": "https://github.com/octopustank/huawei-share-gnome"
+}

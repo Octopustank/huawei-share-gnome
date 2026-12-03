@@ -1,0 +1,103 @@
+// D-Bus client shared by extension.js and prefs.js.
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+
+export const BUS_NAME = 'io.github.octopustank.HuaweiShare';
+export const OBJECT_PATH = '/io/github/octopustank/HuaweiShare';
+export const INTERFACE = 'io.github.octopustank.HuaweiShare';
+export const EXPECTED_API_VERSION = 1;
+
+export class ServiceClient {
+    constructor() {
+        this._proxy = null;
+        this._signalIds = [];
+    }
+
+    async start() {
+        this._proxy = await new Promise((resolve, reject) => {
+            Gio.DBusProxy.new_for_bus(
+                Gio.BusType.SESSION,
+                Gio.DBusProxyFlags.NONE,
+                null,
+                BUS_NAME,
+                OBJECT_PATH,
+                INTERFACE,
+                null,
+                (_source, result) => {
+                    try {
+                        resolve(Gio.DBusProxy.new_for_bus_finish(result));
+                    } catch (error) {
+                        reject(error);
+                    }
+                });
+        });
+        return this.getVersion();
+    }
+
+    _call(name, payload) {
+        if (!this._proxy)
+            throw new Error('Huawei Share service is not connected');
+        const params = payload === undefined
+            ? null
+            : new GLib.Variant('(s)', [JSON.stringify(payload)]);
+        const result = this._proxy.call_sync(
+            name, params, Gio.DBusCallFlags.NONE, 5000, null);
+        const values = result.deep_unpack();
+        return values.length ? values[0] : null;
+    }
+
+    getVersion() {
+        return JSON.parse(this._call('GetVersion'));
+    }
+
+    getState() {
+        return JSON.parse(this._call('GetState'));
+    }
+
+    setPresence(mode, seconds) {
+        return this._call('SetPresence', {mode, seconds: seconds || 0});
+    }
+
+    listTrusted() {
+        return JSON.parse(this._call('ListTrusted'));
+    }
+
+    removeTrusted(identifier) {
+        const result = this._proxy.call_sync(
+            'RemoveTrusted', new GLib.Variant('(s)', [identifier]),
+            Gio.DBusCallFlags.NONE, 5000, null);
+        return result.deep_unpack()[0];
+    }
+
+    requestSend(uris) {
+        return this._call('RequestSend', uris);
+    }
+
+    sendFiles(uris, peerId) {
+        return this._call('SendFiles', {uris, peer_id: peerId});
+    }
+
+    respondApproval(id, action) {
+        return this._call('RespondApproval', {id, action});
+    }
+
+    subscribe(name, callback) {
+        if (!this._proxy)
+            return;
+        this._signalIds.push(this._proxy.connectSignal(name, (_proxy, _sender, params) => {
+            try {
+                callback(JSON.parse(params.deep_unpack()[0]));
+            } catch (_error) {
+            }
+        }));
+    }
+
+    close() {
+        if (this._proxy) {
+            for (const id of this._signalIds)
+                this._proxy.disconnectSignal(id);
+            this._signalIds = [];
+            this._proxy = null;
+        }
+    }
+}

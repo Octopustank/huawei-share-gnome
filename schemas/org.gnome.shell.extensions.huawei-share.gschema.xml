@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.huawei-share" path="/org/gnome/shell/extensions/huawei-share/">
+    <key name="clipboard-enabled" type="b">
+      <default>false</default>
+      <summary>Enable clipboard send shortcut</summary>
+    </key>
+    <key name="clipboard-shortcut" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;h']</default>
+      <summary>Clipboard send shortcut</summary>
+    </key>
+  </schema>
+</schemalist>
