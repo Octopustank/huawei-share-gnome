@@ -135,7 +135,9 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         this._shortcutRow = new Adw.ActionRow({
             title: _('快捷键'),
             subtitle: _('格式例如 <Super><Shift>h'),
+            valign: Gtk.Align.CENTER,
         });
+        this._shortcutRow.set_title_lines(1);
         this._shortcutLabel = new Gtk.ShortcutLabel({
             accelerator: this._settings.get_strv('clipboard-shortcut')[0] || '<Super><Shift>h',
             valign: Gtk.Align.CENTER,
@@ -149,7 +151,12 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         this._shortcutRow.add_suffix(change);
         sendGroup.add(this._shortcutRow);
 
-        const clearGroup = new Adw.PreferencesGroup();
+        const trustGroup = new Adw.PreferencesGroup({
+            title: _('信任设备'),
+            description: _('只有这里的设备可以在“仅分享过”模式下直接向本机发送文件。'),
+        });
+        this._trustGroup = trustGroup;
+        devicesPage.add(trustGroup);
         const clearRow = new Adw.ActionRow({title: _('清除全部信任设备')});
         this._clearButton = new Gtk.Button({
             label: _('清除全部'),
@@ -158,15 +165,7 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         this._clearButton.add_css_class('destructive-action');
         this._clearButton.connect('clicked', () => this._confirmClear());
         clearRow.add_suffix(this._clearButton);
-        clearGroup.add(clearRow);
-        devicesPage.add(clearGroup);
-
-        const trustGroup = new Adw.PreferencesGroup({
-            title: _('信任设备'),
-            description: _('只有这里的设备可以在“仅分享过”模式下直接向本机发送文件。'),
-        });
-        this._trustGroup = trustGroup;
-        devicesPage.add(trustGroup);
+        trustGroup.add(clearRow);
 
         this._refresh();
     }
