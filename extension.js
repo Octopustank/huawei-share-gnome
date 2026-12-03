@@ -29,8 +29,6 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         this._seenApprovals = new Set();
         this._seenSends = new Set();
         this._lastTransferSeq = null;
-        this._approvalSection = null;
-        this._sendSection = null;
         this._icon = new Gio.FileIcon({
             file: Gio.File.new_for_path(this._extension.path + '/icons/huawei-share-symbolic.svg'),
         });
@@ -55,13 +53,13 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         this._settingsItem.connect('activate', () => this._extension.openPreferences());
         this.menu.addMenuItem(this._settingsItem);
 
-        this._rootMenu = Main.panel.statusArea.quickSettings.menu;
-        this._approvalSection = new PopupMenu.PopupMenuSection();
-        this._approvalSection.actor.visible = false;
-        this._rootMenu.addMenuItem(this._approvalSection);
-        this._sendSection = new PopupMenu.PopupMenuSection();
-        this._sendSection.actor.visible = false;
-        this._rootMenu.addMenuItem(this._sendSection);
+        this._menuSource = Main.panel.statusArea.quickSettings;
+        this._choiceMenu = new PopupMenu.PopupMenu(this._menuSource, 0.5, St.Side.TOP);
+        this._choiceMenu.actor.add_style_class_name('huawei-share-choice-menu');
+        this._choiceMenu.actor.hide();
+        Main.uiGroup.add_child(this._choiceMenu.actor);
+        this._menuManager = new PopupMenu.PopupMenuManager(this._menuSource);
+        this._menuManager.addMenu(this._choiceMenu);
 
         this._tickId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
             if (this._state && this._state.presence === 'everyone' && this._state.remaining_seconds > 0) {
@@ -191,16 +189,15 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
     }
 
     _showApproval(payload) {
-        this._approvalSection.removeAll();
-        this._approvalSection.actor.visible = true;
+        this._choiceMenu.removeAll();
         const title = new PopupMenu.PopupMenuItem(
             (payload.peer || '未知设备') + ' 希望发送 ' + payload.count + ' 个文件');
         title.sensitive = false;
-        this._approvalSection.addMenuItem(title);
+        this._choiceMenu.addMenuItem(title);
         if (payload.short_fingerprint) {
             const fingerprint = new PopupMenu.PopupMenuItem('设备指纹 ' + payload.short_fingerprint);
             fingerprint.sensitive = false;
-            this._approvalSection.addMenuItem(fingerprint);
+            this._choiceMenu.addMenuItem(fingerprint);
         }
         const actions = [
             ['信任并接收', 'trust'],
@@ -215,23 +212,18 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
                 } catch (error) {
                     Main.notify('华为分享', '处理接收请求失败：' + error.message);
                 }
-                this._approvalSection.actor.visible = false;
+                this._choiceMenu.close();
             });
-            this._approvalSection.addMenuItem(item);
+            this._choiceMenu.addMenuItem(item);
         }
-        this._openMenu();
-    }
-
-    _openMenu() {
-        this._rootMenu.open();
+        this._choiceMenu.open();
     }
 
     _showSendTargets(payload) {
-        this._sendSection.removeAll();
-        this._sendSection.actor.visible = true;
+        this._choiceMenu.removeAll();
         const title = new PopupMenu.PopupMenuItem('选择接收设备');
         title.sensitive = false;
-        this._sendSection.addMenuItem(title);
+        this._choiceMenu.addMenuItem(title);
         let peers = [];
         try {
             peers = this._client.getState().peers || [];
@@ -247,21 +239,19 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
                 } catch (error) {
                     Main.notify('华为分享', '发送失败：' + error.message);
                 }
-                this._sendSection.actor.visible = false;
+                this._choiceMenu.close();
             });
-            this._sendSection.addMenuItem(item);
+            this._choiceMenu.addMenuItem(item);
         }
         if (peers.length === 0) {
             const empty = new PopupMenu.PopupMenuItem('没有发现华为设备');
             empty.sensitive = false;
-            this._sendSection.addMenuItem(empty);
+            this._choiceMenu.addMenuItem(empty);
         }
         const cancel = new PopupMenu.PopupMenuItem('取消');
-        cancel.connect('activate', () => {
-            this._sendSection.actor.visible = false;
-        });
-        this._sendSection.addMenuItem(cancel);
-        this._openMenu();
+        cancel.connect('activate', () => this._choiceMenu.close());
+        this._choiceMenu.addMenuItem(cancel);
+        this._choiceMenu.open();
     }
 
     _notifyFinished(payload) {
@@ -288,12 +278,9 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
             GLib.source_remove(this._pollId);
             this._pollId = 0;
         }
-        if (this._rootMenu) {
-            try {
-                this._rootMenu.removeMenuItem(this._approvalSection);
-                this._rootMenu.removeMenuItem(this._sendSection);
-            } catch (_error) {
-            }
+        if (this._choiceMenu) {
+            this._choiceMenu.destroy();
+            this._choiceMenu = null;
         }
         this._client.close();
         super.destroy();
