@@ -26,6 +26,9 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         this._state = null;
         this._disabled = false;
         this._modeItems = {};
+        this._seenApprovals = new Set();
+        this._seenSends = new Set();
+        this._lastTransferSeq = null;
         this._approvalSection = null;
         this._sendSection = null;
         this._icon = new Gio.FileIcon({
@@ -66,6 +69,10 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
             }
             return GLib.SOURCE_CONTINUE;
         });
+        this._pollId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
+            this._poll();
+            return GLib.SOURCE_CONTINUE;
+        });
 
         this._client.start().then(version => {
             if (version.api_version !== EXPECTED_API_VERSION) {
@@ -79,8 +86,8 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
                 return;
             }
             this._client.subscribe('StateChanged', state => this._render(state));
-            this._client.subscribe('ApprovalRequested', payload => this._showApproval(payload));
-            this._client.subscribe('SendRequested', payload => this._showSendTargets(payload));
+            this._client.subscribe('ApprovalRequested', payload => this._handleApproval(payload));
+            this._client.subscribe('SendRequested', payload => this._handleSendRequest(payload));
             this._client.subscribe('TransferFinished', payload => this._notifyFinished(payload));
             this._refresh();
         }).catch(error => {
@@ -101,9 +108,46 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
 
     _refresh() {
         try {
-            this._render(this._client.getState());
+            const state = this._client.getState();
+            this._render(state);
+            if (this._lastTransferSeq === null)
+                this._lastTransferSeq = state.last_transfer ? state.last_transfer.seq : 0;
         } catch (_error) {
         }
+    }
+
+    _poll() {
+        if (this._disabled)
+            return;
+        try {
+            const state = this._client.getState();
+            this._render(state);
+            for (const approval of state.pending_approvals || [])
+                this._handleApproval(approval);
+            for (const request of state.pending_sends || [])
+                this._handleSendRequest(request);
+            const transfer = state.last_transfer;
+            if (transfer && transfer.seq && transfer.seq !== this._lastTransferSeq) {
+                if (this._lastTransferSeq !== null)
+                    this._notifyFinished(transfer);
+                this._lastTransferSeq = transfer.seq;
+            }
+        } catch (_error) {
+        }
+    }
+
+    _handleApproval(payload) {
+        if (!payload || !payload.id || this._seenApprovals.has(payload.id))
+            return;
+        this._seenApprovals.add(payload.id);
+        this._showApproval(payload);
+    }
+
+    _handleSendRequest(payload) {
+        if (!payload || !payload.id || this._seenSends.has(payload.id))
+            return;
+        this._seenSends.add(payload.id);
+        this._showSendTargets(payload);
     }
 
     _render(state) {
@@ -198,7 +242,7 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
             const item = new PopupMenu.PopupMenuItem(peer.name || 'Huawei');
             item.connect('activate', () => {
                 try {
-                    const result = this._client.sendFiles(payload.files, peer.id);
+                    const result = this._client.sendFiles(payload.files, peer.id, payload.id);
                     if (typeof result === 'string' && result.startsWith('{'))
                         throw new Error(JSON.parse(result).error || result);
                 } catch (error) {
@@ -222,6 +266,11 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
     }
 
     _notifyFinished(payload) {
+        if (payload.seq) {
+            if (this._lastTransferSeq === payload.seq)
+                return;
+            this._lastTransferSeq = payload.seq;
+        }
         this._refresh();
         if (payload.ok) {
             const action = payload.direction === 'receive' ? '已接收' : '已发送';
@@ -235,6 +284,10 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         if (this._tickId) {
             GLib.source_remove(this._tickId);
             this._tickId = 0;
+        }
+        if (this._pollId) {
+            GLib.source_remove(this._pollId);
+            this._pollId = 0;
         }
         this._client.close();
         super.destroy();

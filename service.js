@@ -75,8 +75,8 @@ export class ServiceClient {
         return this._call('RequestSend', uris);
     }
 
-    sendFiles(uris, peerId) {
-        return this._call('SendFiles', {uris, peer_id: peerId});
+    sendFiles(uris, peerId, requestId) {
+        return this._call('SendFiles', {uris, peer_id: peerId, request_id: requestId || null});
     }
 
     respondApproval(id, action) {
