@@ -11,18 +11,20 @@ import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js'
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {ServiceClient, EXPECTED_API_VERSION} from './service.js';
+import {gettext as _} from './i18n.js';
 
 const MODE_LABELS = {
-    everyone: '所有人可见（10 分钟）',
-    trusted: '仅分享过的设备可见',
-    hidden: '不可见',
+    everyone: _('所有人可见（10 分钟）'),
+    trusted: _('仅分享过的设备可见'),
+    hidden: _('不可见'),
 };
 
 const HuaweiShareToggle = GObject.registerClass(
 class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
     constructor(extension) {
-        super({title: '华为分享', toggleMode: false});
+        super({title: _('华为分享'), toggleMode: true});
         this._extension = extension;
+        this._settings = extension.getSettings();
         this._client = new ServiceClient();
         this._state = null;
         this._disabled = false;
@@ -30,11 +32,15 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         this._seenApprovals = new Set();
         this._seenSends = new Set();
         this._lastTransferSeq = null;
+        this._targetPayload = null;
+        this._targetPeersKey = '';
+        this._targetRefreshId = 0;
         this._icon = new Gio.FileIcon({
             file: Gio.File.new_for_path(this._extension.path + '/icons/huawei-share-symbolic.svg'),
         });
         this.gicon = this._icon;
-        this.menu.setHeader(this._icon, '华为分享', '正在连接服务…');
+        this.connect('clicked', () => this._togglePresence());
+        this.menu.setHeader(this._icon, _('华为分享'), _('正在连接服务…'));
 
         this._modeSection = new PopupMenu.PopupMenuSection();
         this.menu.addMenuItem(this._modeSection);
@@ -47,10 +53,10 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
             this._modeItems[mode] = item;
         }
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        this._sendItem = new PopupMenu.PopupMenuItem('发送文件…');
+        this._sendItem = new PopupMenu.PopupMenuItem(_('发送文件…'));
         this._sendItem.connect('activate', () => this._pickFiles());
         this.menu.addMenuItem(this._sendItem);
-        this._settingsItem = new PopupMenu.PopupMenuItem('更多设置');
+        this._settingsItem = new PopupMenu.PopupMenuItem(_('更多设置'));
         this._settingsItem.connect('activate', () => this._extension.openPreferences());
         this.menu.addMenuItem(this._settingsItem);
 
@@ -61,6 +67,10 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         Main.uiGroup.add_child(this._choiceMenu.actor);
         this._menuManager = new PopupMenu.PopupMenuManager(this._menuSource);
         this._menuManager.addMenu(this._choiceMenu);
+        this._choiceMenu.connect('open-state-changed', (_menu, isOpen) => {
+            if (!isOpen)
+                this._stopTargetRefresh();
+        });
 
         this._tickId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
             if (this._state && this._state.presence === 'everyone' && this._state.remaining_seconds > 0) {
@@ -72,12 +82,12 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         this._client.start().then(version => {
             if (version.api_version !== EXPECTED_API_VERSION) {
                 this._disabled = true;
-                this.subtitle = '后端版本不匹配';
+                this.subtitle = _('后端版本不匹配');
                 for (const item of Object.values(this._modeItems))
                     item.sensitive = false;
                 this._sendItem.sensitive = false;
-                this._addDisabledItem('需要 API ' + EXPECTED_API_VERSION +
-                    '，服务是 ' + version.api_version + '（' + version.service_version + '）');
+                this._addDisabledItem(_('需要 API ') + EXPECTED_API_VERSION +
+                    _('，服务是 ') + version.api_version + _('（') + version.service_version + _('）'));
                 return;
             }
             this._client.subscribe('StateChanged', state => this._render(state));
@@ -91,11 +101,11 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
             });
         }).catch(error => {
             this._disabled = true;
-            this.subtitle = '服务未运行';
+            this.subtitle = _('服务未运行');
             for (const item of Object.values(this._modeItems))
                 item.sensitive = false;
             this._sendItem.sensitive = false;
-            this._addDisabledItem('请启动 huawei-share.service：' + error.message);
+            this._addDisabledItem(_('请启动 huawei-share.service：') + error.message);
         });
     }
 
@@ -157,11 +167,11 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         const remaining = state.remaining_seconds || 0;
         let subtitle = MODE_LABELS[mode] || mode;
         if (mode === 'everyone' && remaining > 0)
-            subtitle = '所有人可见 · ' + this._formatRemaining(remaining);
+            subtitle = _('所有人可见 · ') + this._formatRemaining(remaining);
         if (state.busy)
-            subtitle = '正在传输 · ' + subtitle;
+            subtitle = _('正在传输 · ') + subtitle;
         this.subtitle = subtitle;
-        this.menu.setHeader(this._icon, '华为分享', subtitle);
+        this.menu.setHeader(this._icon, _('华为分享'), subtitle);
         this.checked = mode !== 'hidden';
         for (const [key, item] of Object.entries(this._modeItems))
             item.setOrnament(key === mode ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE);
@@ -172,12 +182,17 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         return minutes + ':' + String(seconds % 60).padStart(2, '0');
     }
 
+    _togglePresence() {
+        const visible = this._state && this._state.presence !== 'hidden';
+        this._setPresence(visible ? 'hidden' : 'trusted', 0);
+    }
+
     _setPresence(mode, seconds) {
         try {
             this._client.setPresence(mode, seconds);
             this._refresh();
         } catch (error) {
-            Main.notify('华为分享', '切换状态失败：' + error.message);
+            Main.notify(_('华为分享'), _('切换状态失败：') + error.message);
         }
     }
 
@@ -185,25 +200,25 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         try {
             Gio.Subprocess.new(['huawei-share', 'pick-file'], Gio.SubprocessFlags.NONE);
         } catch (error) {
-            Main.notify('华为分享', '无法打开文件选择器：' + error.message);
+            Main.notify(_('华为分享'), _('无法打开文件选择器：') + error.message);
         }
     }
 
     _showApproval(payload) {
         this._choiceMenu.removeAll();
         const title = new PopupMenu.PopupMenuItem(
-            (payload.peer || '未知设备') + ' 希望发送 ' + payload.count + ' 个文件');
+            (payload.peer || _('未知设备')) + _(' 希望发送 ') + payload.count + _(' 个文件'));
         title.sensitive = false;
         this._choiceMenu.addMenuItem(title);
         if (payload.short_fingerprint) {
-            const fingerprint = new PopupMenu.PopupMenuItem('设备指纹 ' + payload.short_fingerprint);
+            const fingerprint = new PopupMenu.PopupMenuItem(_('设备指纹 ') + payload.short_fingerprint);
             fingerprint.sensitive = false;
             this._choiceMenu.addMenuItem(fingerprint);
         }
         const actions = [
-            ['信任并接收', 'trust'],
-            ['仅接收一次', 'once'],
-            ['拒绝', 'reject'],
+            [_('信任并接收'), 'trust'],
+            [_('仅接收一次'), 'once'],
+            [_('拒绝'), 'reject'],
         ];
         for (const [label, action] of actions) {
             const item = new PopupMenu.PopupMenuItem(label);
@@ -211,7 +226,7 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
                 try {
                     this._client.respondApproval(payload.id, action);
                 } catch (error) {
-                    Main.notify('华为分享', '处理接收请求失败：' + error.message);
+                    Main.notify(_('华为分享'), _('处理接收请求失败：') + error.message);
                 }
                 this._choiceMenu.close();
             });
@@ -221,38 +236,64 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
     }
 
     _showSendTargets(payload) {
-        this._choiceMenu.removeAll();
-        const title = new PopupMenu.PopupMenuItem('选择接收设备');
-        title.sensitive = false;
-        this._choiceMenu.addMenuItem(title);
+        this._targetPayload = payload;
+        this._targetPeersKey = '';
+        this._populateSendTargets();
+        this._choiceMenu.open();
+        this._stopTargetRefresh();
+        this._targetRefreshId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+            this._populateSendTargets();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _stopTargetRefresh() {
+        if (this._targetRefreshId) {
+            GLib.source_remove(this._targetRefreshId);
+            this._targetRefreshId = 0;
+        }
+    }
+
+    _populateSendTargets() {
+        if (!this._targetPayload)
+            return;
         let peers = [];
         try {
             peers = this._client.getState().peers || [];
         } catch (_error) {
         }
+        const key = peers.map(peer => peer.id).join(',');
+        if (key === this._targetPeersKey)
+            return;
+        this._targetPeersKey = key;
+        this._choiceMenu.removeAll();
+        const title = new PopupMenu.PopupMenuItem(_('选择接收设备'));
+        title.sensitive = false;
+        this._choiceMenu.addMenuItem(title);
         for (const peer of peers) {
             const item = new PopupMenu.PopupMenuItem(peer.name || 'Huawei');
             item.connect('activate', () => {
                 try {
-                    const result = this._client.sendFiles(payload.files, peer.id, payload.id);
+                    const sendAsFile = this._settings.get_boolean('send-image-as-file');
+                    const result = this._client.sendFiles(this._targetPayload.files, peer.id,
+                        this._targetPayload.id, sendAsFile);
                     if (typeof result === 'string' && result.startsWith('{'))
                         throw new Error(JSON.parse(result).error || result);
                 } catch (error) {
-                    Main.notify('华为分享', '发送失败：' + error.message);
+                    Main.notify(_('华为分享'), _('发送失败：') + error.message);
                 }
                 this._choiceMenu.close();
             });
             this._choiceMenu.addMenuItem(item);
         }
         if (peers.length === 0) {
-            const empty = new PopupMenu.PopupMenuItem('没有发现华为设备');
+            const empty = new PopupMenu.PopupMenuItem(_('没有发现华为设备'));
             empty.sensitive = false;
             this._choiceMenu.addMenuItem(empty);
         }
-        const cancel = new PopupMenu.PopupMenuItem('取消');
+        const cancel = new PopupMenu.PopupMenuItem(_('取消'));
         cancel.connect('activate', () => this._choiceMenu.close());
         this._choiceMenu.addMenuItem(cancel);
-        this._choiceMenu.open();
     }
 
     _notifyFinished(payload) {
@@ -263,10 +304,10 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         }
         this._refresh();
         if (payload.ok) {
-            const action = payload.direction === 'receive' ? '已接收' : '已发送';
-            Main.notify('华为分享', action + ' ' + (payload.count || 0) + ' 个文件');
+            const action = payload.direction === 'receive' ? _('已接收') : _('已发送');
+            Main.notify(_('华为分享'), action + ' ' + (payload.count || 0) + _(' 个文件'));
         } else {
-            Main.notify('华为分享', '传输失败：' + (payload.detail || payload.state || '未知错误'));
+            Main.notify(_('华为分享'), _('传输失败：') + (payload.detail || payload.state || _('未知错误')));
         }
     }
 
@@ -279,6 +320,7 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
             GLib.source_remove(this._pollId);
             this._pollId = 0;
         }
+        this._stopTargetRefresh();
         if (this._choiceMenu) {
             this._choiceMenu.destroy();
             this._choiceMenu = null;
@@ -319,7 +361,7 @@ export default class HuaweiShareExtension extends Extension {
         try {
             Gio.Subprocess.new(['huawei-share', 'clipboard-send'], Gio.SubprocessFlags.NONE);
         } catch (error) {
-            Main.notify('华为分享', '无法读取剪贴板：' + error.message);
+            Main.notify(_('华为分享'), _('无法读取剪贴板：') + error.message);
         }
     }
 
