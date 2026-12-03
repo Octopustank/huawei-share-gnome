@@ -68,6 +68,8 @@ const EN = {
     '格式例如 <Super><Shift>h': 'Example: <Super><Shift>h',
     '可见状态': 'Visibility',
     '当前可见状态': 'Current visibility',
+    '接收范围': 'Receive range',
+    '当前接收范围': 'Current receive range',
     '所有人可发送 · ': 'Everyone can send · ',
     '所有人可见 · ': 'Everyone · ',
     '请启动 huawei-share.service：': 'Start huawei-share.service: ',

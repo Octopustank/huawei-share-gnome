@@ -67,7 +67,7 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         });
         serviceGroup.add(this._deviceRow);
 
-        const visibilityGroup = new Adw.PreferencesGroup({title: _('可见状态')});
+        const visibilityGroup = new Adw.PreferencesGroup({title: _('接收范围')});
         settingsPage.add(visibilityGroup);
         this._visibilityModel = Gtk.StringList.new([
             _('仅分享过的设备可发送'),
@@ -75,7 +75,7 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
             _('不可见'),
         ]);
         this._visibilityRow = new Adw.ComboRow({
-            title: _('当前可见状态'),
+            title: _('当前接收范围'),
             model: this._visibilityModel,
             selected: 0,
         });
