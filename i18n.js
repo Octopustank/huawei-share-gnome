@@ -3,6 +3,8 @@ import GLib from 'gi://GLib';
 
 const EN = {
     '华为分享': 'Huawei Share',
+    '所有人可发送（10 分钟）': 'Everyone can send (10 min)',
+    '仅分享过的设备可发送': 'Shared devices can send',
     '所有人可见（10 分钟）': 'Everyone (10 min)',
     '仅分享过的设备可见': 'Shared devices only',
     '不可见': 'Invisible',
@@ -57,6 +59,7 @@ const EN = {
     '读取信任列表失败': 'Failed to read trusted devices',
     '还没有信任设备': 'No trusted devices yet',
     '用“所有人可见（10 分钟）”接收一次并选择“信任并接收”。': 'Use “Everyone (10 min)” once and choose “Trust and receive”.',
+    '用“所有人可发送（10 分钟）”接收一次并选择“信任并接收”。': 'Use “Everyone can send (10 min)” once and choose “Trust and receive”.',
     '删除': 'Remove',
     '发送': 'Send',
     '剪贴板里有文件或纯文本时，按快捷键可以直接选择设备发送。': 'When the clipboard contains files or plain text, use the shortcut to choose a device.',
@@ -65,9 +68,11 @@ const EN = {
     '格式例如 <Super><Shift>h': 'Example: <Super><Shift>h',
     '可见状态': 'Visibility',
     '当前可见状态': 'Current visibility',
+    '所有人可发送 · ': 'Everyone can send · ',
     '所有人可见 · ': 'Everyone · ',
     '请启动 huawei-share.service：': 'Start huawei-share.service: ',
     '在右上角的华为分享菜单里切换“所有人可见 / 仅分享过 / 不可见”。': 'Switch “Everyone / Shared devices only / Invisible” in the Huawei Share menu.',
+    '在右上角的华为分享菜单里切换“所有人可发送 / 仅分享过的设备可发送 / 不可见”。': 'Switch “Everyone can send / Shared devices can send / Invisible” in the Huawei Share menu.',
     '接收目录': 'Receive folder',
     '应用': 'Apply',
     '选择接收目录': 'Choose receive folder',

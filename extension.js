@@ -14,8 +14,8 @@ import {ServiceClient, EXPECTED_API_VERSION} from './service.js';
 import {gettext as _} from './i18n.js';
 
 const MODE_LABELS = {
-    everyone: _('所有人可见（10 分钟）'),
-    trusted: _('仅分享过的设备可见'),
+    everyone: _('所有人可发送（10 分钟）'),
+    trusted: _('仅分享过的设备可发送'),
     hidden: _('不可见'),
 };
 
@@ -167,7 +167,7 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         const remaining = state.remaining_seconds || 0;
         let subtitle = MODE_LABELS[mode] || mode;
         if (mode === 'everyone' && remaining > 0)
-            subtitle = _('所有人可见 · ') + this._formatRemaining(remaining);
+            subtitle = _('所有人可发送 · ') + this._formatRemaining(remaining);
         if (state.busy)
             subtitle = _('正在传输 · ') + subtitle;
         this.subtitle = subtitle;

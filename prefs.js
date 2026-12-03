@@ -70,8 +70,8 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         const visibilityGroup = new Adw.PreferencesGroup({title: _('可见状态')});
         settingsPage.add(visibilityGroup);
         this._visibilityModel = Gtk.StringList.new([
-            _('仅分享过的设备可见'),
-            _('所有人可见（10 分钟）'),
+            _('仅分享过的设备可发送'),
+            _('所有人可发送（10 分钟）'),
             _('不可见'),
         ]);
         this._visibilityRow = new Adw.ComboRow({
@@ -226,7 +226,7 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
             this._addTrustRow(name, device.id || '', device.id);
         }
         if (devices.length === 0)
-            this._addTrustRow(_('还没有信任设备'), _('用“所有人可见（10 分钟）”接收一次并选择“信任并接收”。'), null);
+            this._addTrustRow(_('还没有信任设备'), _('用“所有人可发送（10 分钟）”接收一次并选择“信任并接收”。'), null);
     }
 
     _addTrustRow(title, subtitle, identifier) {
