@@ -272,7 +272,8 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
                 const file = source.select_folder_finish(result);
                 if (file)
                     this._setFolder(file.get_path() || '');
-            } catch (_error) {
+            } catch (error) {
+                this._folderRow.subtitle = _('应用失败') + ': ' + error.message;
             }
         });
     }
