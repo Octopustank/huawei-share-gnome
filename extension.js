@@ -55,12 +55,13 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         this._settingsItem.connect('activate', () => this._extension.openPreferences());
         this.menu.addMenuItem(this._settingsItem);
 
+        this._rootMenu = Main.panel.statusArea.quickSettings.menu;
         this._approvalSection = new PopupMenu.PopupMenuSection();
         this._approvalSection.actor.visible = false;
-        this.menu.addMenuItem(this._approvalSection);
+        this._rootMenu.addMenuItem(this._approvalSection);
         this._sendSection = new PopupMenu.PopupMenuSection();
         this._sendSection.actor.visible = false;
-        this.menu.addMenuItem(this._sendSection);
+        this._rootMenu.addMenuItem(this._sendSection);
 
         this._tickId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
             if (this._state && this._state.presence === 'everyone' && this._state.remaining_seconds > 0) {
@@ -69,11 +70,6 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
             }
             return GLib.SOURCE_CONTINUE;
         });
-        this._pollId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
-            this._poll();
-            return GLib.SOURCE_CONTINUE;
-        });
-
         this._client.start().then(version => {
             if (version.api_version !== EXPECTED_API_VERSION) {
                 this._disabled = true;
@@ -90,6 +86,10 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
             this._client.subscribe('SendRequested', payload => this._handleSendRequest(payload));
             this._client.subscribe('TransferFinished', payload => this._notifyFinished(payload));
             this._refresh();
+            this._pollId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
+                this._poll();
+                return GLib.SOURCE_CONTINUE;
+            });
         }).catch(error => {
             this._disabled = true;
             this.subtitle = '服务未运行';
@@ -223,8 +223,7 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
     }
 
     _openMenu() {
-        Main.panel.statusArea.quickSettings.menu.open();
-        this.menu.open();
+        this._rootMenu.open();
     }
 
     _showSendTargets(payload) {
@@ -288,6 +287,13 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         if (this._pollId) {
             GLib.source_remove(this._pollId);
             this._pollId = 0;
+        }
+        if (this._rootMenu) {
+            try {
+                this._rootMenu.removeMenuItem(this._approvalSection);
+                this._rootMenu.removeMenuItem(this._sendSection);
+            } catch (_error) {
+            }
         }
         this._client.close();
         super.destroy();
