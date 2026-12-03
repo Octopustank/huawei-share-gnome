@@ -57,7 +57,7 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         this._sendSection.actor.visible = false;
         this.menu.addMenuItem(this._sendSection);
 
-        this._tickId = GLib.timeout_add_seconds(1, () => {
+        this._tickId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
             if (this._state && this._state.presence === 'everyone' && this._state.remaining_seconds > 0) {
                 this._state.remaining_seconds -= 1;
                 this._render(this._state);
