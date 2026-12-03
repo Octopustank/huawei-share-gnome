@@ -134,10 +134,10 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
 
         this._shortcutRow = new Adw.ActionRow({
             title: _('快捷键'),
-            subtitle: _('格式例如 <Super><Shift>h'),
             valign: Gtk.Align.CENTER,
         });
         this._shortcutRow.set_title_lines(1);
+        this._shortcutRow.tooltip_text = _('格式例如 <Super><Shift>h');
         this._shortcutLabel = new Gtk.ShortcutLabel({
             accelerator: this._settings.get_strv('clipboard-shortcut')[0] || '<Super><Shift>h',
             valign: Gtk.Align.CENTER,
