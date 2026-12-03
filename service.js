@@ -10,6 +10,7 @@ export const EXPECTED_API_VERSION = 1;
 export class ServiceClient {
     constructor() {
         this._proxy = null;
+        this._connection = null;
         this._signalIds = [];
     }
 
@@ -31,6 +32,7 @@ export class ServiceClient {
                     }
                 });
         });
+        this._connection = this._proxy.get_connection();
         return this.getVersion();
     }
 
@@ -82,22 +84,27 @@ export class ServiceClient {
     }
 
     subscribe(name, callback) {
-        if (!this._proxy)
+        if (!this._connection)
             return;
-        this._signalIds.push(this._proxy.connectSignal(name, (_proxy, _sender, params) => {
-            try {
-                callback(JSON.parse(params.deep_unpack()[0]));
-            } catch (_error) {
-            }
-        }));
+        const id = this._connection.signal_subscribe(
+            BUS_NAME, INTERFACE, name, OBJECT_PATH, null,
+            Gio.DBusSignalFlags.NONE,
+            (_connection, _sender, _path, _iface, _signal, params) => {
+                try {
+                    callback(JSON.parse(params.deep_unpack()[0]));
+                } catch (_error) {
+                }
+            });
+        this._signalIds.push(id);
     }
 
     close() {
-        if (this._proxy) {
+        if (this._connection) {
             for (const id of this._signalIds)
-                this._proxy.disconnectSignal(id);
+                this._connection.signal_unsubscribe(id);
             this._signalIds = [];
-            this._proxy = null;
+            this._connection = null;
         }
+        this._proxy = null;
     }
 }

@@ -28,7 +28,9 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         this._modeItems = {};
         this._approvalSection = null;
         this._sendSection = null;
-        this._icon = Gio.icon_new_for_string(this._extension.path + '/icons/huawei-share-symbolic.svg');
+        this._icon = new Gio.FileIcon({
+            file: Gio.File.new_for_path(this._extension.path + '/icons/huawei-share-symbolic.svg'),
+        });
         this.gicon = this._icon;
         this.menu.setHeader(this._icon, '华为分享', '正在连接服务…');
 
@@ -173,7 +175,12 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
             });
             this._approvalSection.addMenuItem(item);
         }
+        this._openMenu();
+    }
+
+    _openMenu() {
         Main.panel.statusArea.quickSettings.menu.open();
+        this.menu.open();
     }
 
     _showSendTargets(payload) {
@@ -211,7 +218,7 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
             this._sendSection.actor.visible = false;
         });
         this._sendSection.addMenuItem(cancel);
-        Main.panel.statusArea.quickSettings.menu.open();
+        this._openMenu();
     }
 
     _notifyFinished(payload) {
