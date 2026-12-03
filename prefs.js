@@ -101,24 +101,12 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
             title: _('保存到'),
             subtitle: _('正在读取…'),
         });
-        this._folderEntry = new Gtk.Entry({
-            hexpand: true,
-            placeholder_text: '~/Downloads',
-            valign: Gtk.Align.CENTER,
-        });
         const browse = new Gtk.Button({
             label: _('浏览'),
             valign: Gtk.Align.CENTER,
         });
         browse.connect('clicked', () => this._chooseFolder());
-        const apply = new Gtk.Button({
-            label: _('应用'),
-            valign: Gtk.Align.CENTER,
-        });
-        apply.connect('clicked', () => this._applyFolder());
-        this._folderRow.add_suffix(this._folderEntry);
         this._folderRow.add_suffix(browse);
-        this._folderRow.add_suffix(apply);
         folderGroup.add(this._folderRow);
 
         const sendGroup = new Adw.PreferencesGroup({
@@ -161,12 +149,6 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         this._shortcutRow.add_suffix(change);
         sendGroup.add(this._shortcutRow);
 
-        const trustGroup = new Adw.PreferencesGroup({
-            title: _('信任设备'),
-            description: _('只有这里的设备可以在“仅分享过”模式下直接向本机发送文件。'),
-        });
-        devicesPage.add(trustGroup);
-        this._trustGroup = trustGroup;
         const clearGroup = new Adw.PreferencesGroup();
         const clearRow = new Adw.ActionRow({title: _('清除全部信任设备')});
         this._clearButton = new Gtk.Button({
@@ -178,6 +160,13 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         clearRow.add_suffix(this._clearButton);
         clearGroup.add(clearRow);
         devicesPage.add(clearGroup);
+
+        const trustGroup = new Adw.PreferencesGroup({
+            title: _('信任设备'),
+            description: _('只有这里的设备可以在“仅分享过”模式下直接向本机发送文件。'),
+        });
+        this._trustGroup = trustGroup;
+        devicesPage.add(trustGroup);
 
         this._refresh();
     }
@@ -203,7 +192,6 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         const selected = state.presence === 'everyone' ? 1 : state.presence === 'hidden' ? 2 : 0;
         this._visibilityRow.selected = selected;
         this._updating = false;
-        this._folderEntry.text = state.receive_folder || '';
         this._folderRow.subtitle = state.receive_folder_error || state.receive_folder || '';
         this._refreshTrusted();
     }
@@ -283,79 +271,71 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
             try {
                 const file = source.select_folder_finish(result);
                 if (file)
-                    this._folderEntry.text = file.get_path() || '';
+                    this._setFolder(file.get_path() || '');
             } catch (_error) {
             }
         });
     }
 
-    _applyFolder() {
-        if (!this._proxy)
-            return;
-        const path = this._folderEntry.text.trim();
-        if (!path)
+    _setFolder(path) {
+        if (!path || !this._proxy)
             return;
         try {
             const ok = this._proxy.call_sync('SetReceiveFolder',
                 new GLib.Variant('(s)', [path]),
                 Gio.DBusCallFlags.NONE, 5000, null).deep_unpack()[0];
             if (!ok)
-                this._versionRow.subtitle = _('目录不可写') + ': ' + path;
+                this._folderRow.subtitle = _('目录不可写') + ': ' + path;
             this._refresh();
         } catch (error) {
-            this._versionRow.subtitle = _('应用失败') + ': ' + error.message;
+            this._folderRow.subtitle = _('应用失败') + ': ' + error.message;
         }
     }
 
     _editShortcut() {
-        const dialog = new Gtk.Dialog({
-            title: _('设置快捷键'),
-            transient_for: this._window,
-            modal: true,
+        const box = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 18,
+            margin_top: 36,
+            margin_bottom: 36,
+            margin_start: 24,
+            margin_end: 24,
         });
-        dialog.add_button(_('取消'), Gtk.ResponseType.CANCEL);
-        dialog.add_button(_('确定'), Gtk.ResponseType.OK);
-        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12, margin: 18});
         const label = new Gtk.ShortcutLabel({
             accelerator: this._settings.get_strv('clipboard-shortcut')[0] || '<Super><Shift>h',
             halign: Gtk.Align.CENTER,
         });
         box.append(new Gtk.Label({label: _('按下新的快捷键组合'), halign: Gtk.Align.CENTER}));
         box.append(label);
-        dialog.get_content_area().append(box);
-        let captured = label.accelerator;
+        const cancelLabel = new Gtk.Label({label: _('按 Esc 取消'), halign: Gtk.Align.CENTER});
+        cancelLabel.add_css_class('dim-label');
+        box.append(cancelLabel);
+        const window = new Adw.Window({
+            modal: true,
+            transient_for: this._window,
+            default_width: 420,
+            default_height: 220,
+            content: box,
+        });
         const controller = new Gtk.EventControllerKey();
-        controller.connect('key-pressed', (_controller, keyval, _keycode, state) => {
-            const modifierKeys = [Gdk.KEY_Control_L, Gdk.KEY_Control_R, Gdk.KEY_Shift_L,
-                Gdk.KEY_Shift_R, Gdk.KEY_Alt_L, Gdk.KEY_Alt_R, Gdk.KEY_Super_L,
-                Gdk.KEY_Super_R, Gdk.KEY_Meta_L, Gdk.KEY_Meta_R];
-            if (modifierKeys.includes(keyval))
-                return false;
-            const parts = [];
-            if (state & Gdk.ModifierType.CONTROL_MASK)
-                parts.push('<Control>');
-            if (state & Gdk.ModifierType.SHIFT_MASK)
-                parts.push('<Shift>');
-            if (state & Gdk.ModifierType.ALT_MASK)
-                parts.push('<Alt>');
-            if (state & Gdk.ModifierType.SUPER_MASK || state & Gdk.ModifierType.META_MASK)
-                parts.push('<Super>');
-            const name = Gdk.keyval_name(keyval);
-            if (name && name.length === 1)
-                captured = parts.join('') + name.toLowerCase();
-            else if (name)
-                captured = parts.join('') + name;
-            label.accelerator = captured;
-            return true;
-        });
-        dialog.add_controller(controller);
-        dialog.connect('response', (_dialog, response) => {
-            if (response === Gtk.ResponseType.OK) {
-                this._settings.set_strv('clipboard-shortcut', [captured]);
-                this._shortcutLabel.accelerator = captured;
+        controller.connect('key-pressed', (_controller, keyval, keycode, state) => {
+            let mask = state & Gtk.accelerator_get_default_mod_mask();
+            mask &= ~Gdk.ModifierType.LOCK_MASK;
+            if (mask === 0 && keyval === Gdk.KEY_Escape) {
+                window.close();
+                return Gdk.EVENT_STOP;
             }
-            dialog.destroy();
+            if (!Gtk.accelerator_valid(keyval, mask))
+                return Gdk.EVENT_STOP;
+            const captured = Gtk.accelerator_name_with_keycode(null, keyval, keycode, mask);
+            if (!captured)
+                return Gdk.EVENT_STOP;
+            this._settings.set_strv('clipboard-shortcut', [captured]);
+            this._shortcutLabel.accelerator = captured;
+            window.close();
+            return Gdk.EVENT_STOP;
         });
-        dialog.present();
+        window.add_controller(controller);
+        window.present();
     }
 }

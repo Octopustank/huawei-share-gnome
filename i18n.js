@@ -49,6 +49,7 @@ const EN = {
     '删除失败': 'Remove failed',
     '设置快捷键': 'Set shortcut',
     '按下新的快捷键组合': 'Press a new shortcut combination',
+    '按 Esc 取消': 'Press Esc to cancel',
     '更改': 'Change',
     '确定': 'OK',
     '服务未运行或 D-Bus 不可用': 'Service is not running or D-Bus is unavailable',
@@ -100,7 +101,7 @@ function language() {
         return cachedLanguage;
     try {
         const names = GLib.get_language_names().map(name => name.toLowerCase());
-        const raw = ['LANGUAGE', 'LC_ALL', 'LC_MESSAGES', 'LANG', 'LC_TIME', 'LC_NUMERIC']
+        const raw = ['LANGUAGE', 'LC_ALL', 'LC_MESSAGES', 'LANG']
             .map(key => GLib.getenv(key) || '').join(' ').toLowerCase();
         cachedLanguage = names.some(name => name.startsWith('zh')) || raw.includes('zh') ? 'zh' : 'en';
     } catch (_error) {
