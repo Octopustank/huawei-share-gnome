@@ -1,15 +1,51 @@
 # Huawei Share GNOME Shell extension
 
-这是 `huawei-share-linux` 的独立 GNOME Shell 外壳，只负责界面和桌面集成，不包含协议实现。
+> [!IMPORTANT]
+> **非官方声明**：本项目是开源社区维护的华为分享（Huawei Share）兼容协议实现方案，不是华为官方产品，也不是华为分享的官方客户端或组件，与华为技术有限公司及其关联公司没有隶属、合作、授权或背书关系。“华为”“华为分享”“Huawei Share”等名称与商标归华为所有，此处仅用于说明本实现兼容的协议与功能，不代表华为官方认可或支持。扩展本身不包含华为官方 SDK、专有二进制或反编译代码。
+
+[huawei-share-linux](https://github.com/Octopustank/huawei-share-linux) 的 GNOME Shell 前端，只负责界面和桌面集成，协议实现与常驻服务在主仓库。两个仓库独立发布，扩展启动时通过 D-Bus 连接后端。
+
+## 发送
+
+发送入口有三个，触发后都会弹出独立的目标选择窗口，列出当前发现的设备；选中设备即开始投送，窗口打开期间持续刷新设备列表。
+
+- **文件管理器右键菜单**：由主仓库的 Nautilus 脚本提供，选中文件后调用后端 `request-send`，再由扩展弹出目标选择窗口。
+- **剪贴板**：在设置页启用快捷键（默认 `<Super><Shift>h`）。剪贴板里是文件 URI 时直接发送；是纯文本时写成临时 `.txt` 文件发送。
+- **快速设置菜单**：点“发送文件…”打开 GTK4 文件选择器，选好文件后进入目标选择窗口。
+
+当前发送和接收都只处理普通文件，不支持文件夹；文件夹请先压缩。
+
+<img src="screenshots/Select-huawei-device.png" width="300" alt="选择接收设备">
+
+## 接收
+
+接收范围分三档，和华为分享的可见性设置对应，可在快速设置菜单或设置页切换：
+
+- **所有人可发送（10 分钟）**：附近设备可以发现本机并请求发送；未知设备的请求会弹出“信任并接收 / 仅接收一次 / 拒绝”，超时按拒绝处理。
+- **仅分享过的设备可发送**：只接受信任列表里的设备，未知设备直接拒绝。
+- **不可见**：停止对外广播，设备不再出现在附近列表里。
+
+选择“信任并接收”会把设备公钥指纹加入信任列表。信任列表在设置页的“设备”页管理，可以单个删除或全部清除。
+
+<img src="screenshots/quick-menu.png" width="380" alt="快速设置菜单">
+
+## 设置页
+
+- **设置**：接收范围、本机名称、接收目录、图片发送方式、剪贴板快捷键。
+- **设备**：信任设备列表与清除操作。
+
+“以文件形式发送图片”默认开启，避免手机把图片当图库预览时白屏。界面支持中文和英文，按系统 locale 选择。
 
 ## 依赖
 
-- GNOME Shell 45–51（本机验证目标 51.1）
-- `huawei-share-linux` 后端服务和其 D-Bus service 文件
+- GNOME Shell 45–51（本机验证 51.1）
+- [huawei-share-linux](https://github.com/Octopustank/huawei-share-linux) 后端服务和其 D-Bus service 文件
 - `huawei-share` 命令在 `PATH` 中（主仓库的 `bin/huawei-share` 可以链接到 `~/.local/bin/`）
 - 不依赖 `nautilus-python`，不修改系统文件
 
-## 安装（暂不自动执行）
+## 安装
+
+先安装并启动后端服务，再安装扩展。扩展安装：
 
 ```sh
 ./install.sh --dry-run   # 查看将要写哪些文件
@@ -18,33 +54,25 @@
 
 安装后如果扩展没有出现在 Extensions 应用里，注销并重新登录。GNOME Shell 51 Wayland 不能原地重启 Shell。
 
-## 后端接口
+## 与后端的关系
 
-D-Bus：
+扩展不包含协议实现，运行时通过 session D-Bus 调用 `huawei-share-linux` 的常驻服务。D-Bus 接口文档以主仓库的 [docs/interface.md](https://github.com/Octopustank/huawei-share-linux/blob/main/docs/interface.md) 为准，扩展侧的客户端实现是 `service.js`。
 
 - bus: `io.github.octopustank.HuaweiShare`
 - path: `/io/github/octopustank/HuaweiShare`
 - interface: `io.github.octopustank.HuaweiShare`
 - `GetVersion` 返回 `{"api_version":1,"service_version":"...","backend":"huawei"}`
 
-扩展启动时检查 `api_version`；不匹配时禁用菜单并显示“后端版本不匹配”，不会把错误版本的后端当成可用服务。
+扩展启动时检查 `api_version`；不匹配时禁用会改变状态的菜单项并显示“后端版本不匹配”，不会把错误版本的后端当成可用服务。两个仓库独立发布，升级时两边需要同步；接口不兼容时后端递增 `API_VERSION`，扩展同步修改 `EXPECTED_API_VERSION`。
 
-## 功能
+## 兼容性与验证状态
 
-- 右上角快速设置中的“华为分享”菜单。
-- 所有人可发送（10 分钟）、仅分享过的设备可发送、不可见。
-- 未信任设备请求时在快速设置里显示“信任并接收 / 仅接收一次 / 拒绝”。
-- 接收完成、发送完成或失败时发 GNOME 通知。
-- 设置页分“设置”和“设备”两页：接收范围、本机名称、接收目录、发送图片方式、剪贴板快捷键、信任设备管理。
-- 发送文件入口：快速设置“发送文件…”打开 GTK 文件选择器；Nautilus 脚本通过后端 `request-send` 打开独立的 GNOME Shell 目标选择弹窗（不是快速设置菜单内部区域），弹窗打开期间会定时刷新附近设备。
-- 快捷设置按钮支持直接点击开/关：从不可见点击后进入“仅分享过的设备可发送”，再点一次关闭。
-- 多语言：中文和英文界面，按用户 locale 选择。
-- 可选剪贴板快捷键：设置页启用后，默认 `<Super><Shift>h` 读取剪贴板；文件 URI 直接发送，纯文本写成临时 `.txt` 发送。
+- 已在 GNOME Shell 51.1 加载运行，发送、接收、目标选择弹窗和通知均实际使用过。
+- 更早的 Shell 版本只做了语法和 schema 检查，未逐版本实机验证。
+- 快捷菜单和通知依赖后端 D-Bus 服务运行。
 
-## 图标
+## 图标与许可
 
-当前 `icons/huawei-share-symbolic.svg` 是自制符号图标（同心弧线 + 中心点，表现近场分享），不使用华为官方图标素材。华为官方图标下载受其站点条款和商标政策限制，不能直接放进 GPL 扩展；扩展只做兼容声明，不暗示华为背书。
+`icons/huawei-share-symbolic.svg` 是自制符号图标（同心弧线 + 中心点，表现近场分享），不使用华为官方图标素材。
 
-## 开发状态
-
-当前是原型外壳。尚未在真实 GNOME Shell 会话里启用安装；先通过 `--dry-run` 检查安装路径。快捷菜单和通知依赖后端 D-Bus 服务运行。
+GPL-3.0-only，详见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。

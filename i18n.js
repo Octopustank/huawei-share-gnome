@@ -1,4 +1,4 @@
-// Minimal zh/en UI strings for the prototype. Chinese is the source language.
+// Minimal zh/en UI strings. Chinese is the source language.
 import GLib from 'gi://GLib';
 
 const EN = {
