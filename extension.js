@@ -32,6 +32,7 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         this._seenApprovals = new Set();
         this._seenSends = new Set();
         this._lastTransferSeq = null;
+        this._folderError = '';
         this._targetPayload = null;
         this._targetPeersKey = '';
         this._targetRefreshId = 0;
@@ -163,6 +164,7 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         if (!state || this._disabled)
             return;
         this._state = state;
+        this._reportFolderError(state.receive_folder_error || '');
         const mode = state.presence || 'hidden';
         const remaining = state.remaining_seconds || 0;
         let subtitle = MODE_LABELS[mode] || mode;
@@ -175,6 +177,14 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         this.checked = mode !== 'hidden';
         for (const [key, item] of Object.entries(this._modeItems))
             item.setOrnament(key === mode ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE);
+    }
+
+    _reportFolderError(message) {
+        if (message === this._folderError)
+            return;
+        this._folderError = message;
+        if (message)
+            Main.notify(_('华为分享'), _('接收目录不可用：') + message);
     }
 
     _formatRemaining(seconds) {
@@ -307,7 +317,8 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
             const action = payload.direction === 'receive' ? _('已接收') : _('已发送');
             Main.notify(_('华为分享'), action + ' ' + (payload.count || 0) + _(' 个文件'));
         } else {
-            Main.notify(_('华为分享'), _('传输失败：') + (payload.detail || payload.state || _('未知错误')));
+            const label = payload.direction === 'receive' ? _('接收失败：') : _('发送失败：');
+            Main.notify(_('华为分享'), label + (payload.detail || payload.state || _('未知错误')));
         }
     }
 
