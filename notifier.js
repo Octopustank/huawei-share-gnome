@@ -347,7 +347,10 @@ export class ReceivedNotifier {
             }
         }
         if (existing.length) {
-            const uris = existing.map(path => Gio.File.new_for_path(path).get_uri());
+            // Nautilus opens a separate tab for every URI given to ShowItems, so
+            // pass one file to open its folder once. All files from one receive
+            // are published into the same folder.
+            const uris = [Gio.File.new_for_path(existing[0]).get_uri()];
             if (this._connection) {
                 try {
                     this._connection.call(
