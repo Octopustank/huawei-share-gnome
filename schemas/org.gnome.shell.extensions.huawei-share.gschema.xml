@@ -13,5 +13,13 @@
       <default>['&lt;Super&gt;&lt;Shift&gt;h']</default>
       <summary>Clipboard send shortcut</summary>
     </key>
+    <key name="receive-click-action" type="s">
+      <default>'folder'</default>
+      <summary>Action when clicking a received-files notification</summary>
+    </key>
+    <key name="receive-auto-open" type="b">
+      <default>false</default>
+      <summary>Open received files automatically</summary>
+    </key>
   </schema>
 </schemalist>

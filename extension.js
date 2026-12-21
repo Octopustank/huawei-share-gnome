@@ -12,6 +12,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {ServiceClient, EXPECTED_API_VERSION} from './service.js';
 import {gettext as _} from './i18n.js';
+import {ReceivedNotifier} from './notifier.js';
 
 const MODE_LABELS = {
     everyone: _('所有人可发送（10 分钟）'),
@@ -32,6 +33,14 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         this._seenApprovals = new Set();
         this._seenSends = new Set();
         this._lastTransferSeq = null;
+        this._notifier = new ReceivedNotifier({
+            iconPath: this._extension.path + '/icons/huawei-share-symbolic.svg',
+            fallbackNotify: (title, body) => Main.notify(title, body),
+            beforeOpen: () => {
+                Main.overview.hide();
+                Main.panel.closeCalendar();
+            },
+        });
         this._folderError = '';
         this._targetPayload = null;
         this._targetPeersKey = '';
@@ -314,8 +323,17 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         }
         this._refresh();
         if (payload.ok) {
-            const action = payload.direction === 'receive' ? _('已接收') : _('已发送');
-            Main.notify(_('华为分享'), action + ' ' + (payload.count || 0) + _(' 个文件'));
+            if (payload.direction === 'receive') {
+                const state = this._state || {};
+                this._notifier.notifyReceived(payload, {
+                    clickAction: this._settings.get_string('receive-click-action'),
+                    folder: state.receive_folder || '',
+                    autoOpen: this._settings.get_boolean('receive-auto-open') &&
+                        !Main.sessionMode.isLocked,
+                });
+            } else {
+                Main.notify(_('华为分享'), _('已发送') + ' ' + (payload.count || 0) + _(' 个文件'));
+            }
         } else {
             const label = payload.direction === 'receive' ? _('接收失败：') : _('发送失败：');
             Main.notify(_('华为分享'), label + (payload.detail || payload.state || _('未知错误')));
@@ -335,6 +353,10 @@ class HuaweiShareToggle extends QuickSettings.QuickMenuToggle {
         if (this._choiceMenu) {
             this._choiceMenu.destroy();
             this._choiceMenu = null;
+        }
+        if (this._notifier) {
+            this._notifier.destroy();
+            this._notifier = null;
         }
         this._client.close();
         super.destroy();

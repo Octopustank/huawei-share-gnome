@@ -109,6 +109,37 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         this._folderRow.add_suffix(browse);
         folderGroup.add(this._folderRow);
 
+        const notificationGroup = new Adw.PreferencesGroup({
+            title: _('通知'),
+            description: _('收到文件后弹出一条通知；点击通知主体执行默认动作，展开通知后还有打开文件和打开文件夹按钮。'),
+        });
+        settingsPage.add(notificationGroup);
+        this._clickActionModel = Gtk.StringList.new([
+            _('打开所在文件夹并选中文件'),
+            _('用默认应用打开（仅单个文件）'),
+        ]);
+        this._clickActionRow = new Adw.ComboRow({
+            title: _('点击通知时'),
+            model: this._clickActionModel,
+            selected: this._settings.get_string('receive-click-action') === 'file' ? 1 : 0,
+        });
+        this._clickActionRow.connect('notify::selected', () => {
+            if (this._updating)
+                return;
+            this._settings.set_string('receive-click-action',
+                this._clickActionRow.selected === 1 ? 'file' : 'folder');
+        });
+        notificationGroup.add(this._clickActionRow);
+        this._autoOpenRow = new Adw.SwitchRow({
+            title: _('接收完成后自动打开'),
+            subtitle: _('收到单个文件时直接用默认应用打开；多个文件时打开所在文件夹并选中。'),
+            active: this._settings.get_boolean('receive-auto-open'),
+        });
+        this._autoOpenRow.connect('notify::active', () => {
+            this._settings.set_boolean('receive-auto-open', this._autoOpenRow.active);
+        });
+        notificationGroup.add(this._autoOpenRow);
+
         const sendGroup = new Adw.PreferencesGroup({
             title: _('发送设置'),
             description: _('剪贴板里有文件或纯文本时，按快捷键可以直接选择设备发送。'),
