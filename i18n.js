@@ -84,7 +84,7 @@ const EN = {
     '应用失败': 'Apply failed',
     '发送设置': 'Send settings',
     '全部按文件形式发送': 'Send everything as files',
-    '开启后图片和视频也作为普通文件发送；关闭时纯图片或视频批次进手机图库，并保留文件修改时间。': 'When on, images and videos are sent as ordinary files too. When off, all-image or all-video batches go to the phone gallery with their file modification times.',
+    '开启后图片和视频按普通文件发送，关闭时进手机图库。': 'When on, images and videos are sent as ordinary files; when off, they go to the phone gallery.',
     '设备': 'Devices',
     '设置': 'Settings',
     '清除全部': 'Clear all',

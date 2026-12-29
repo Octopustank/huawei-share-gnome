@@ -147,7 +147,7 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         settingsPage.add(sendGroup);
         this._sendFileRow = new Adw.SwitchRow({
             title: _('全部按文件形式发送'),
-            subtitle: _('开启后图片和视频也作为普通文件发送；关闭时纯图片或视频批次进手机图库，并保留文件修改时间。'),
+            subtitle: _('开启后图片和视频按普通文件发送，关闭时进手机图库。'),
             active: this._settings.get_boolean('send-image-as-file'),
         });
         this._sendFileRow.connect('notify::active', () => {
