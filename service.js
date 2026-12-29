@@ -78,7 +78,7 @@ export class ServiceClient {
     sendFiles(uris, peerId, requestId, sendAsFile) {
         return this._call('SendFiles', {
             uris, peer_id: peerId, request_id: requestId || null,
-            send_as_file: sendAsFile !== undefined ? sendAsFile : true,
+            send_as_file: sendAsFile !== undefined ? sendAsFile : false,
         });
     }
 

@@ -2,8 +2,8 @@
 <schemalist>
   <schema id="org.gnome.shell.extensions.huawei-share" path="/org/gnome/shell/extensions/huawei-share/">
     <key name="send-image-as-file" type="b">
-      <default>true</default>
-      <summary>Send images as ordinary files</summary>
+      <default>false</default>
+      <summary>Send all files as ordinary files</summary>
     </key>
     <key name="clipboard-enabled" type="b">
       <default>false</default>
