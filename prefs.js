@@ -115,7 +115,7 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         });
         settingsPage.add(notificationGroup);
         this._clickActionModel = Gtk.StringList.new([
-            _('打开所在文件夹并选中文件'),
+            _('打开所在文件夹'),
             _('用默认应用打开（仅单个文件）'),
         ]);
         this._clickActionRow = new Adw.ComboRow({
@@ -132,7 +132,7 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         notificationGroup.add(this._clickActionRow);
         this._autoOpenRow = new Adw.SwitchRow({
             title: _('接收完成后自动打开'),
-            subtitle: _('收到单个文件时直接用默认应用打开；多个文件时打开所在文件夹并选中。'),
+            subtitle: _('收到单个文件时直接用默认应用打开；多个文件时打开所在文件夹。'),
             active: this._settings.get_boolean('receive-auto-open'),
         });
         this._autoOpenRow.connect('notify::active', () => {
