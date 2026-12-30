@@ -6,9 +6,6 @@ import {gettext as _} from './i18n.js';
 
 const NOTIFICATIONS_BUS = 'org.freedesktop.Notifications';
 const NOTIFICATIONS_PATH = '/org/freedesktop/Notifications';
-const FILE_MANAGER_BUS = 'org.freedesktop.FileManager1';
-const FILE_MANAGER_PATH = '/org/freedesktop/FileManager1';
-const FILE_MANAGER_INTERFACE = 'org.freedesktop.FileManager1';
 const SINGLE_NAME_LIMIT = 32;
 const MULTI_NAME_LIMIT = 24;
 const PEER_LIMIT = 24;
@@ -99,6 +96,48 @@ export function filePaths(files) {
     return paths;
 }
 
+function pathInside(path, folder) {
+    if (!path || !folder)
+        return false;
+    if (path === folder)
+        return true;
+    const base = folder.endsWith('/') ? folder : folder + '/';
+    return path.startsWith(base);
+}
+
+export function commonParentFolder(paths, fallbackFolder = '') {
+    const folders = [];
+    for (const path of Array.isArray(paths) ? paths : []) {
+        try {
+            folders.push(GLib.path_get_dirname(path));
+        } catch (_error) {
+        }
+    }
+    if (!folders.length)
+        return fallbackFolder || '';
+    let common = folders[0];
+    for (const folder of folders.slice(1)) {
+        while (common !== '/' && !pathInside(folder, common)) {
+            const parent = GLib.path_get_dirname(common);
+            if (parent === common)
+                break;
+            common = parent;
+        }
+    }
+    if (fallbackFolder && !pathInside(common, fallbackFolder))
+        return fallbackFolder;
+    return common;
+}
+
+function receivedFolder(payload, paths, fallbackFolder) {
+    const files = Array.isArray(payload?.files) ? payload.files : [];
+    const folders = files.map(item =>
+        item && typeof item === 'object' && typeof item.folder === 'string' ? item.folder : '');
+    if (files.length && folders.every(Boolean) && new Set(folders).size === 1)
+        return folders[0];
+    return commonParentFolder(paths, fallbackFolder);
+}
+
 function baseName(path) {
     try {
         return GLib.path_get_basename(path) || path;
@@ -129,13 +168,7 @@ export function summarizeReceived(payload, fallbackFolder = '') {
             formatText('收到 {count} 个文件', {count: total});
     }
 
-    let folder = fallbackFolder || '';
-    if (paths.length) {
-        try {
-            folder = GLib.path_get_dirname(paths[0]);
-        } catch (_error) {
-        }
-    }
+    const folder = receivedFolder(payload, paths, fallbackFolder);
     const peer = truncateEnd(cleanText(payload?.peer || ''), PEER_LIMIT);
     const shownFolder = displayFolder(folder);
     let body = '';
@@ -340,45 +373,25 @@ export class ReceivedNotifier {
     _openFolder(paths, fallbackFolder) {
         const existing = paths.filter(path => this._existsPath(path));
         let folder = fallbackFolder || '';
-        if (existing.length) {
+        if (!folder && existing.length) {
             try {
                 folder = GLib.path_get_dirname(existing[0]);
             } catch (_error) {
             }
         }
-        if (existing.length) {
-            // Nautilus opens a separate tab for every URI given to ShowItems, so
-            // pass one file to open its folder once. All files from one receive
-            // are published into the same folder.
-            const uris = [Gio.File.new_for_path(existing[0]).get_uri()];
-            if (this._connection) {
-                try {
-                    this._connection.call(
-                        FILE_MANAGER_BUS, FILE_MANAGER_PATH, FILE_MANAGER_INTERFACE, 'ShowItems',
-                        new GLib.Variant('(ass)', [uris, '']),
-                        null, Gio.DBusCallFlags.NONE, 5000, null,
-                        (connection, result) => {
-                            try {
-                                connection.call_finish(result);
-                            } catch (error) {
-                                logIssue(error, 'Failed to show files in file manager');
-                                if (this._destroyed)
-                                    return;
-                                if (folder && this._existsPath(folder))
-                                    this._openFolderUri(folder);
-                                else
-                                    this._notifyProblem(_('打开文件夹失败：') + (error.message || error));
-                            }
-                        });
-                    return;
-                } catch (error) {
-                    logIssue(error, 'Failed to show files in file manager');
-                }
-            }
-        }
         if (folder && this._existsPath(folder)) {
             this._openFolderUri(folder);
             return;
+        }
+        if (existing.length) {
+            try {
+                const parent = GLib.path_get_dirname(existing[0]);
+                if (this._existsPath(parent)) {
+                    this._openFolderUri(parent);
+                    return;
+                }
+            } catch (_error) {
+            }
         }
         this._notifyProblem(_('文件已不存在'));
     }
