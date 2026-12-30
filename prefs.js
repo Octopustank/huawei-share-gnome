@@ -70,8 +70,8 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         const visibilityGroup = new Adw.PreferencesGroup({title: _('接收范围')});
         settingsPage.add(visibilityGroup);
         this._visibilityModel = Gtk.StringList.new([
-            _('仅分享过的设备可发送'),
-            _('所有人可发送（10 分钟）'),
+            _('仅分享过的设备'),
+            _('所有人（10 分钟）'),
             _('不可见'),
         ]);
         this._visibilityRow = new Adw.ComboRow({
@@ -116,7 +116,7 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         settingsPage.add(notificationGroup);
         this._clickActionModel = Gtk.StringList.new([
             _('打开所在文件夹'),
-            _('用默认应用打开（仅单个文件）'),
+            _('用默认应用打开'),
         ]);
         this._clickActionRow = new Adw.ComboRow({
             title: _('点击通知时'),
@@ -244,7 +244,7 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
             this._addTrustRow(name, device.id || '', device.id);
         }
         if (devices.length === 0)
-            this._addTrustRow(_('还没有信任设备'), _('用“所有人可发送（10 分钟）”接收一次并选择“信任并接收”。'), null);
+            this._addTrustRow(_('还没有信任设备'), _('用“所有人（10 分钟）”接收一次并选择“信任并接收”。'), null);
     }
 
     _addTrustRow(title, subtitle, identifier) {

@@ -15,8 +15,8 @@ import {gettext as _} from './i18n.js';
 import {ReceivedNotifier} from './notifier.js';
 
 const MODE_LABELS = {
-    everyone: _('所有人可发送（10 分钟）'),
-    trusted: _('仅分享过的设备可发送'),
+    everyone: _('所有人（10 分钟）'),
+    trusted: _('仅分享过的设备'),
     hidden: _('不可见'),
 };
 
