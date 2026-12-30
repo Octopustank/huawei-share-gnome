@@ -109,10 +109,7 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         this._folderRow.add_suffix(browse);
         folderGroup.add(this._folderRow);
 
-        const notificationGroup = new Adw.PreferencesGroup({
-            title: _('通知'),
-            description: _('收到文件后弹出一条通知；点击通知主体执行默认动作，展开通知后还有打开文件和打开文件夹按钮。'),
-        });
+        const notificationGroup = new Adw.PreferencesGroup({title: _('通知')});
         settingsPage.add(notificationGroup);
         this._clickActionModel = Gtk.StringList.new([
             _('打开所在文件夹'),
@@ -140,10 +137,7 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         });
         notificationGroup.add(this._autoOpenRow);
 
-        const sendGroup = new Adw.PreferencesGroup({
-            title: _('发送设置'),
-            description: _('剪贴板里有文件或纯文本时，按快捷键可以直接选择设备发送。'),
-        });
+        const sendGroup = new Adw.PreferencesGroup({title: _('发送设置')});
         settingsPage.add(sendGroup);
         this._sendFileRow = new Adw.SwitchRow({
             title: _('全部按文件形式发送'),
@@ -157,9 +151,6 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         this._clipboardRow = new Adw.SwitchRow({
             title: _('启用剪贴板发送快捷键'),
             active: this._settings.get_boolean('clipboard-enabled'),
-        });
-        this._clipboardRow.connect('notify::active', () => {
-            this._settings.set_boolean('clipboard-enabled', this._clipboardRow.active);
         });
         sendGroup.add(this._clipboardRow);
 
@@ -180,6 +171,11 @@ export default class HuaweiSharePrefs extends ExtensionPreferences {
         change.connect('clicked', () => this._editShortcut());
         this._shortcutRow.add_suffix(this._shortcutLabel);
         this._shortcutRow.add_suffix(change);
+        this._shortcutRow.set_visible(this._clipboardRow.active);
+        this._clipboardRow.connect('notify::active', () => {
+            this._settings.set_boolean('clipboard-enabled', this._clipboardRow.active);
+            this._shortcutRow.set_visible(this._clipboardRow.active);
+        });
         sendGroup.add(this._shortcutRow);
 
         const trustGroup = new Adw.PreferencesGroup({
